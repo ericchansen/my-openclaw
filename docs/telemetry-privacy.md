@@ -10,19 +10,24 @@ The template is metadata-only: `diagnostics.otel.captureContent: false`.
 OpenClaw exports OTLP/HTTP protobuf to `127.0.0.1:4318`. The dedicated
 `openclaw-otel` collector processes records before writing
 `/var/log/openclaw-telemetry/metadata.jsonl` and `content.jsonl`.
-Azure Monitor Agent reads those exact active paths into `OpenClawContent_CL`;
-rotated files are not reingested. The table has seven-day interactive and total
-retention, with no archive retention.
+Both files stay on the VM. Each exporter rotates at 8 MiB and retains up to
+14 backups for at most seven days. High volume can shorten that window.
+
+The Azure Monitor data collection rule (DCR) sends `local6` runtime health
+events to `Syslog` and samples Linux processor time and I/O wait every five
+minutes into [Perf](https://learn.microsoft.com/azure/azure-monitor/vm/data-collection-performance).
+Compare those counters with missed health checks to distinguish compute
+pressure from time spent waiting for I/O. Neither JSONL file is a DCR source.
 
 Metadata uses an attribute allowlist and replaces log bodies with a fixed marker.
-If content is enabled, trace/log pipelines sample 10%, apply bounded attribute
-allowlists and pattern redaction, and require a sanitizer marker. Raw log bodies
-are not retained by the content-log branch.
+The content pipeline samples 10% of traces and logs, applies bounded attribute
+allowlists and pattern redaction, and requires a sanitizer marker. It replaces
+log bodies with a fixed marker. A record in `content.jsonl` does not establish
+that the Gateway captured prompt text.
 
 Pattern redaction does not guarantee semantic PII removal. Content that does
-not match a blocked pattern can remain. The table is sensitive, not an audit or
-compliance record. Its Azure ingestion/query endpoints use public outbound
-networking.
+not match a blocked pattern can remain. Treat local files and any previously
+ingested data as sensitive.
 
 ## Startup and content controls
 
@@ -49,7 +54,8 @@ does not stop an already-running Gateway; the systemd relationship is
 The collector directory is owned by `openclaw-otel:openclaw-otel`, mode `0750`.
 Provisioning verifies the running Azure Monitor Agent `mdsd` executable/account
 and grants only that account read/traverse ACLs. Default ACLs cover replacement
-files. The collector's `UMask=0027` makes exporter-created files `0640`.
+files. These permissions alone do not configure ingestion. The collector's
+`UMask=0027` makes exporter-created files `0640`.
 The runtime directory is `0755` with a collector-owned `0444` readiness marker.
 
 To inspect this contract without reading telemetry contents:
@@ -89,12 +95,32 @@ sudo /usr/local/libexec/otelcol-openclaw validate \
   --config=/etc/openclaw/otelcol-openclaw.yaml
 ```
 
-In Azure Monitor:
+After deploying, check that the DCR has no file sources or custom streams.
+Confirm both health and performance records arrive in Azure Monitor:
+
+```kusto
+Syslog
+| where TimeGenerated > ago(1h) and Facility == "local6"
+| where ProcessName == "openclaw-runtime-health-probe"
+| summarize Records=count(), Newest=max(TimeGenerated)
+```
+
+```kusto
+Perf
+| where TimeGenerated > ago(1h) and ObjectName == "Processor"
+| where CounterName in ("% Processor Time", "% IO Wait Time")
+| summarize Records=count(), Newest=max(TimeGenerated) by CounterName
+```
+
+An incremental deployment does not purge or delete the former
+`OpenClawContent_CL` table. If present, allow its existing seven-day retention
+to expire old records. After the DCR has propagated, confirm that new records
+have stopped without selecting payloads:
 
 ```kusto
 OpenClawContent_CL
-| where TimeGenerated > ago(1h)
-| summarize Records=count(), Oldest=min(TimeGenerated), Newest=max(TimeGenerated) by TelemetryClass
+| where TimeGenerated > ago(30m)
+| count
 ```
 
 Review table-scoped access and retention through

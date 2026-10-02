@@ -8,7 +8,8 @@ and runs on Azure, so I can use it from my phone without keeping my computer on.
 
 The choices specific to this installation are:
 
-- **Hosting:** an Azure VM with daily disk snapshots and Azure Monitor.
+- **Hosting:** an Azure VM with daily disk snapshots, local diagnostics and
+  [health and performance monitoring](docs/telemetry-privacy.md) in Azure.
 - **Chat:** Telegram and Discord for personal and family conversations.
 - **Model:** GPT-6.1 Sol through GitHub Copilot.
 - **Assistants:** a general assistant, an orchestrator, and a fitness assistant.
