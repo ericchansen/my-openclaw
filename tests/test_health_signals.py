@@ -116,6 +116,28 @@ class MonitoringWiringTests(unittest.TestCase):
             if resource["type"] == "Microsoft.Resources/deployments" and nested:
                 yield from MonitoringWiringTests.resources(nested)
 
+    def test_both_deployments_keep_telemetry_files_local_and_route_host_signals(self):
+        for name, template in self.templates.items():
+            with self.subTest(template=name):
+                resources = list(self.resources(template))
+                [rule] = [r["properties"] for r in resources
+                          if r["type"] == "Microsoft.Insights/dataCollectionRules"]
+                sources = rule["dataSources"]
+                self.assertEqual(set(sources), {"syslog", "performanceCounters"})
+                self.assertNotIn("streamDeclarations", rule)
+                self.assertFalse(any(r["type"].endswith("/workspaces/tables") for r in resources))
+                [health] = sources["syslog"]
+                self.assertEqual(health["facilityNames"], ["local6"])
+                [perf] = sources["performanceCounters"]
+                self.assertEqual(perf["samplingFrequencyInSeconds"], 300)
+                self.assertCountEqual(perf["counterSpecifiers"], [
+                    r"Processor(*)\% Processor Time", r"Processor(*)\% IO Wait Time"])
+                [workspace] = rule["destinations"]["logAnalytics"]
+                routed = [stream for flow in rule["dataFlows"]
+                          if workspace["name"] in flow["destinations"] for stream in flow["streams"]]
+                self.assertCountEqual(routed, health["streams"] + perf["streams"])
+                self.assertCountEqual(routed, ["Microsoft-Syslog", "Microsoft-Perf"])
+
     def test_alerts_compile_with_only_the_agreed_routes(self):
         expected_queries = {
             "openclaw-disk-pressure",

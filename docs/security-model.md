@@ -36,8 +36,8 @@ Contributor. Key Vault secret reads use the installed
 [managed-identity resolver](keyvault-integration.md).
 
 Secrets and personal workspace data are not committed to the repository.
-The local telemetry collector exports bounded operational metadata to Azure
-Monitor. Content capture is separately enabled; see [telemetry privacy](telemetry-privacy.md).
+OpenTelemetry files stay local. Azure Monitor receives runtime health events
+and CPU and I/O wait counters. See [telemetry privacy](telemetry-privacy.md).
 
 ## Package installation policy
 
