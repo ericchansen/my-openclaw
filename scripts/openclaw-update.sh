@@ -162,7 +162,15 @@ run_as_openclaw() {
 }
 
 assert_runtime_state_owned() {
-  [[ ! -e "$openclaw_state_dir" ]] || [[ -z "$(find "$openclaw_state_dir" -xdev ! -user "$openclaw_user" -print -quit)" ]] || {
+  [[ ! -e "$openclaw_state_dir" ]] || [[ -z "$(find "$openclaw_state_dir" -xdev \
+    ! -user "$openclaw_user" \
+    ! \( -user root \( \
+      -path "$openclaw_state_dir/private/plugin-update-*" -o \
+      -path "$openclaw_state_dir/private/backup-consolidation-*/rollback" -o \
+      -path "$openclaw_state_dir/private/backup-consolidation-*/rollback/*" -o \
+      -path "$openclaw_state_dir/maintenance-backups/*-token-rotation" -o \
+      -path "$openclaw_state_dir/maintenance-backups/*-token-rotation/*" \
+    \) \) -print -quit)" ]] || {
     printf 'OpenClaw state contains files not owned by the runtime user; refusing mutation.\n' >&2
     exit 78
   }
