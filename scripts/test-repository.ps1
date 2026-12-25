@@ -46,10 +46,19 @@ function Invoke-Linux {
 
 function Invoke-Cli {
     param([string[]]$Arguments, [int[]]$AllowedExits = @(0), [switch]$Text)
-    $output = (& $script:node $script:cli @Arguments 2>&1) -join "`n"
-    if ($LASTEXITCODE -notin $AllowedExits) { throw "OpenClaw $($Arguments[0]) failed: $output" }
-    if ($Text) { return $output }
-    return ($output | ConvertFrom-Json -Depth 100)
+    $stderrPath = [IO.Path]::GetTempFileName()
+    try {
+        $stdout = (& $script:node $script:cli @Arguments 2> $stderrPath) -join "`n"
+        $exitCode = $LASTEXITCODE
+        $stderr = [IO.File]::ReadAllText($stderrPath).Trim()
+        $output = @($stdout, $stderr | Where-Object { $_ }) -join "`n"
+        if ($exitCode -notin $AllowedExits) { throw "OpenClaw $($Arguments[0]) failed: $output" }
+        if ($Text) { return $output }
+        if ($stderr) { Write-Warning "OpenClaw $($Arguments[0]) wrote to stderr: $stderr" }
+        if (-not $stdout) { throw "OpenClaw $($Arguments[0]) returned no JSON on stdout." }
+        return ($stdout | ConvertFrom-Json -Depth 100)
+    }
+    finally { Remove-Item -LiteralPath $stderrPath -ErrorAction SilentlyContinue }
 }
 
 function Get-TemplateResources {
@@ -363,7 +372,7 @@ assert.equal(actual.agents.entries.main.workspace, process.argv[3]);
 actual.agents.entries.main.workspace = "__STATE__/workspace";
 assert.deepStrictEqual(actual, expected);
 '@
-        & $script:node -e $compare $env:OPENCLAW_CONFIG_PATH (Join-Path $root "tests\fixtures\openclaw-2026.9.1.json") (Join-Path $env:OPENCLAW_STATE_DIR "workspace")
+        & $script:node -e $compare $env:OPENCLAW_CONFIG_PATH (Join-Path $root "tests\fixtures\openclaw-2026.12.20.json") (Join-Path $env:OPENCLAW_STATE_DIR "workspace")
         if ($LASTEXITCODE -ne 0) { throw "Doctor migration changed the canonical fixture." }
         Assert-True (Invoke-Cli -Arguments @("config", "validate", "--json")).valid "Migrated config is invalid."
         $agents = @(Invoke-Cli -Arguments @("agents", "list", "--json"))
@@ -371,6 +380,60 @@ assert.deepStrictEqual(actual, expected);
         foreach ($agent in $agents) {
             Assert-True ([IO.Path]::IsPathRooted($agent.agentDir) -and [IO.Path]::IsPathRooted($agent.workspace) -and
                 $agent.bindings -is [long] -and $agent.isDefault -is [bool]) "Invalid agent JSON contract."
+        }
+        $heartbeatEnvironment = @{}
+        foreach ($name in @("HOME", "USERPROFILE", "OPENCLAW_HOME", "OPENCLAW_STATE_DIR", "OPENCLAW_CONFIG_PATH")) {
+            $heartbeatEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+        }
+        try {
+            $heartbeatRoot = Join-Path $scratch "heartbeat-migration"
+            $heartbeatHome = Join-Path $heartbeatRoot "home"
+            $heartbeatState = Join-Path $heartbeatRoot "state"
+            New-Item -ItemType Directory $heartbeatHome, $heartbeatState | Out-Null
+            if (-not $IsWindows) {
+                & chmod 700 $heartbeatRoot $heartbeatHome $heartbeatState
+                if ($LASTEXITCODE -ne 0) { throw "Heartbeat fixture permissions failed." }
+            }
+            $env:HOME = $env:USERPROFILE = $env:OPENCLAW_HOME = $heartbeatHome
+            $env:OPENCLAW_STATE_DIR = $heartbeatState
+            $env:OPENCLAW_CONFIG_PATH = Join-Path $heartbeatRoot "openclaw.json"
+            $heartbeatConfig = Get-Content (Join-Path $root "tests\fixtures\openclaw-2026.7.1.json") -Raw |
+                ConvertFrom-Json -AsHashtable -Depth 100
+            $heartbeatConfig.agents.defaults.heartbeat = @{every="15m"; target="none"}
+            $heartbeatConfig | ConvertTo-Json -Depth 100 | Set-Content $env:OPENCLAW_CONFIG_PATH
+            Invoke-Cli -Arguments @("doctor", "--fix", "--non-interactive") -Text | Out-Null
+            $migratedHeartbeatConfig = Get-Content $env:OPENCLAW_CONFIG_PATH -Raw |
+                ConvertFrom-Json -AsHashtable -Depth 100
+            Assert-True ($null -eq $migratedHeartbeatConfig.agents.defaults.heartbeat) (
+                "Doctor retained retired heartbeat configuration."
+            )
+            $verifyHeartbeat = @'
+const assert = require("node:assert/strict");
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(process.argv[1], { readOnly: true });
+try {
+  const jobs = db.prepare("SELECT job_json FROM cron_jobs").all()
+    .map(({ job_json }) => JSON.parse(job_json))
+    .filter((job) => job.agentId === "main");
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].enabled, true);
+  assert.equal(jobs[0].schedule.kind, "every");
+  assert.equal(jobs[0].schedule.everyMs, 900000);
+  assert.equal(jobs[0].payload.kind, "agentTurn");
+  assert.equal(jobs[0].delivery.mode, "none");
+} finally {
+  db.close();
+}
+'@
+            & $script:node -e $verifyHeartbeat (Join-Path $heartbeatState "state\openclaw.sqlite")
+            if ($LASTEXITCODE -ne 0) {
+                throw "Doctor did not persist the legacy heartbeat as a 15-minute canonical automation."
+            }
+        }
+        finally {
+            foreach ($name in $heartbeatEnvironment.Keys) {
+                [Environment]::SetEnvironmentVariable($name, $heartbeatEnvironment[$name], "Process")
+            }
         }
         $archive = Invoke-Cli -Arguments @("backup", "create", "--only-config", "--output", (Join-Path $scratch "backup"), "--verify", "--json")
         Assert-True ($archive.verified -and $archive.skippedVolatileCount -is [long]) "Native backup contract failed."

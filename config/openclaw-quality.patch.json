@@ -595,8 +595,7 @@
           },
           "obsidian": {
             "enabled": false,
-            "useOfficialCli": false,
-            "openAfterWrites": false
+            "useOfficialCli": false
           },
           "bridge": {
             "enabled": true,
@@ -611,9 +610,7 @@
             "paths": []
           },
           "ingest": {
-            "autoCompile": true,
-            "maxConcurrentJobs": 1,
-            "allowUrlIngest": false
+            "autoCompile": true
           },
           "search": {
             "backend": "shared",
@@ -623,7 +620,6 @@
             "includeCompiledDigestPrompt": false
           },
           "render": {
-            "preserveHumanBlocks": true,
             "createBacklinks": true,
             "createDashboards": true
           }

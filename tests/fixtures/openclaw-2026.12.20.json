@@ -1,9 +1,6 @@
 {
   "agents": {
     "defaults": {
-      "heartbeat": {
-        "agentId": "main"
-      },
       "systemAgent": {
         "agentId": "main"
       }
