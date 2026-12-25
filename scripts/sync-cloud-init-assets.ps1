@@ -26,8 +26,13 @@ $sources = @(
     "scripts\openclaw-telemetry-access"
 ) | ForEach-Object { Join-Path $root $_ }
 $bundle = Join-Path $root "infra\runtime-assets.tar.xz.b64"
-$python = Get-Command python3 -ErrorAction SilentlyContinue
-if (-not $python) { $python = Get-Command python -ErrorAction Stop }
+$python = Get-Command python3, python -ErrorAction SilentlyContinue |
+    Where-Object {
+        $_.CommandType -eq "Application" -and
+        $_.Source -notmatch '(?i)[\\/]Microsoft[\\/]WindowsApps[\\/]'
+    } |
+    Select-Object -First 1
+if (-not $python) { throw "Python 3 is required." }
 $arguments = @((Join-Path $PSScriptRoot "build-runtime-bundle.py"), "--output", $bundle)
 if ($Check) { $arguments += "--check" }
 & $python.Source @arguments @sources
