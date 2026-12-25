@@ -3,6 +3,7 @@ param(
     [string]$VmHost,
 
     [string]$SshKeyPath = "$HOME\.ssh\id_ed25519",
+    [string]$SshCertificatePath = "",
     [string]$KnownHostsFile = "$HOME\.ssh\known_hosts",
     [string]$AdminUsername = "azureuser",
     [Parameter(Mandatory = $true)]
@@ -26,6 +27,12 @@ if (-not (Get-Command az -ErrorAction SilentlyContinue)) { throw "Azure CLI is r
 if (-not $UseTailscaleSsh -and -not (Test-Path -LiteralPath $SshKeyPath)) {
     throw "SSH key not found: $SshKeyPath"
 }
+if ($SshCertificatePath -and $UseTailscaleSsh) {
+    throw "SSH certificates cannot be used with Tailscale SSH."
+}
+if ($SshCertificatePath -and -not (Test-Path -LiteralPath $SshCertificatePath -PathType Leaf)) {
+    throw "SSH certificate not found: $SshCertificatePath"
+}
 if (-not (Test-Path -LiteralPath $KnownHostsFile)) { throw "Known hosts file not found: $KnownHostsFile" }
 & ssh-keygen -F $hostName -f $KnownHostsFile *> $null
 if ($LASTEXITCODE -ne 0) {
@@ -38,6 +45,9 @@ $sshArgs = @(
 )
 if (-not $UseTailscaleSsh) {
     $sshArgs = @("-i", $SshKeyPath) + $sshArgs
+}
+if ($SshCertificatePath) {
+    $sshArgs = @("-o", "CertificateFile=$SshCertificatePath") + $sshArgs
 }
 
 function ConvertTo-PosixShellLiteral {
