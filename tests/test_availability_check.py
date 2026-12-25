@@ -184,10 +184,12 @@ class AvailabilityTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["reason"], "none")
         argv = popen.call_args.args[0]
-        self.assertEqual(argv[:8], [
+        self.assertEqual(argv[:5], [
             "openclaw", "agent", "--agent", "healthcheck",
-            "--session-key", "agent:healthcheck:availability", "--thinking", "low",
+            "--session-key",
         ])
+        self.assertRegex(argv[5], r"^agent:healthcheck:availability-[0-9a-f]{48}$")
+        self.assertEqual(argv[6:8], ["--thinking", "low"])
         self.assertEqual(argv[8:10], ["--timeout", "90"])
         self.assertNotIn("--deliver", argv)
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
@@ -198,6 +200,15 @@ class AvailabilityTests(unittest.TestCase):
         if os.name != "nt":
             self.assertEqual(self.target.stat().st_mode & 0o777, 0o600)
             self.assertEqual(self.cache.parent.stat().st_mode & 0o777, 0o700)
+
+    def test_each_probe_uses_a_fresh_session_key(self):
+        _, first = self.run_probe()
+        _, second = self.run_probe(None, "--force")
+        first_key = first.call_args.args[0][5]
+        second_key = second.call_args.args[0][5]
+        self.assertRegex(first_key, r"^agent:healthcheck:availability-[0-9a-f]{48}$")
+        self.assertRegex(second_key, r"^agent:healthcheck:availability-[0-9a-f]{48}$")
+        self.assertNotEqual(first_key, second_key)
 
     def test_actual_subprocess_and_database_end_to_end(self):
         real_popen = subprocess.Popen
