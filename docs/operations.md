@@ -80,6 +80,13 @@ Pass its `User`, `IdentityFile`, and `CertificateFile` values as `VmHost`,
 `SshKeyPath`, and `SshCertificatePath`. The updater still requires a verified
 host key and checks the remote VM identity before staging assets.
 
+The ownership preflight preserves root-owned recovery artifacts under
+`~/.openclaw/private/plugin-update-*`,
+`~/.openclaw/private/backup-consolidation-*/rollback`, and
+`~/.openclaw/maintenance-backups/*-token-rotation`. It continues to block other
+state that is not owned by the runtime user. Keep recovery and credential
+backups root-owned; do not change their ownership to clear an update gate.
+
 The Gateway uses `Restart=always` with a thirty-second delay. An explicit stop
 stays stopped; configuration exit status 78 prevents invalid-config restart loops.
 If an update fails, inspect its recorded recovery artifacts and service journal

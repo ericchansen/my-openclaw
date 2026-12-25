@@ -25,6 +25,33 @@ def lock_block(source):
 
 
 class MaintenanceOrderingTests(unittest.TestCase):
+    def test_update_ownership_guards_exempt_only_known_root_owned_recovery_paths(self):
+        updater_filter = re.search(
+            r'find "\$openclaw_state_dir" -xdev(.*?) -print -quit',
+            UPDATER,
+            re.DOTALL,
+        )[1]
+        installer_filter = re.search(
+            r'find "\$openclaw_state_dir" -xdev(.*?) -print -quit',
+            INSTALLER,
+            re.DOTALL,
+        )[1]
+        self.assertEqual(updater_filter, installer_filter)
+        self.assertIn('! -user "$openclaw_user"', updater_filter)
+        self.assertIn(r'! \( -user root \(', updater_filter)
+        for recovery_path in (
+            "private/plugin-update-*",
+            "private/backup-consolidation-*/rollback",
+            "private/backup-consolidation-*/rollback/*",
+            "maintenance-backups/*-token-rotation",
+            "maintenance-backups/*-token-rotation/*",
+        ):
+            with self.subTest(recovery_path=recovery_path):
+                self.assertIn(
+                    f'-path "$openclaw_state_dir/{recovery_path}"',
+                    updater_filter,
+                )
+
     def test_active_installer_delegates_before_live_mutation(self):
         delegate = INSTALLER.index('exec bash "$asset_dir/openclaw-update.sh"')
         for mutation in (

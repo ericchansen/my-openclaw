@@ -497,7 +497,15 @@ install -o root -g root -m 0555 \
   "$asset_dir/openclaw-telemetry-access" \
   /usr/local/sbin/openclaw-telemetry-access
 if [[ "$gateway_was_active" != true && -f "$openclaw_config" ]]; then
-  [[ -z "$(find "$openclaw_state_dir" -xdev ! -user "$openclaw_user" -print -quit)" ]] || {
+  [[ -z "$(find "$openclaw_state_dir" -xdev \
+    ! -user "$openclaw_user" \
+    ! \( -user root \( \
+      -path "$openclaw_state_dir/private/plugin-update-*" -o \
+      -path "$openclaw_state_dir/private/backup-consolidation-*/rollback" -o \
+      -path "$openclaw_state_dir/private/backup-consolidation-*/rollback/*" -o \
+      -path "$openclaw_state_dir/maintenance-backups/*-token-rotation" -o \
+      -path "$openclaw_state_dir/maintenance-backups/*-token-rotation/*" \
+    \) \) -print -quit)" ]] || {
     printf 'OpenClaw state contains files not owned by the runtime user; refusing plugin install.\n' >&2
     exit 78
   }
