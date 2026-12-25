@@ -21,7 +21,7 @@ except ImportError:
     fcntl = None
 
 
-SESSION_KEY = "agent:healthcheck:availability"
+SESSION_KEY_PREFIX = "agent:healthcheck:availability-"
 MAINTENANCE_LOCK = Path("/etc/openclaw/maintenance.lock")
 PROCESS_TIMEOUT = 95
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
@@ -179,10 +179,10 @@ def capture(process):
             process.stdout.close()
 
 
-def invoke(state_dir, prompt):
+def invoke(state_dir, prompt, session_key):
     argv = [
         "openclaw", "agent", "--agent", "healthcheck",
-        "--session-key", SESSION_KEY, "--thinking", "low",
+        "--session-key", session_key, "--thinking", "low",
         "--timeout", "90", "--message", prompt, "--json",
     ]
     environment = dict(os.environ, OPENCLAW_STATE_DIR=str(state_dir))
@@ -286,7 +286,9 @@ def verify_receipt(path, session, sequence, command, nonce, started_ms, ended_ms
 def probe(state_dir):
     path = state_dir / "agents" / "healthcheck" / "agent" / "openclaw-agent.sqlite"
     previous = watermark(path)
-    nonce = "openclaw-availability-" + secrets.token_hex(24)
+    probe_id = secrets.token_hex(24)
+    session_key = SESSION_KEY_PREFIX + probe_id
+    nonce = "openclaw-availability-" + probe_id
     command = f"printf '%s' '{nonce}'"
     prompt = (
         "Availability check. Call exec exactly once, with only the command argument "
@@ -295,7 +297,7 @@ def probe(state_dir):
         "After the tool succeeds, reply with exactly its output, with no formatting."
     )
     started_ms = int(time.time() * 1000)
-    payload = invoke(state_dir, prompt)
+    payload = invoke(state_dir, prompt, session_key)
     ended_ms = int(time.time() * 1000)
     session = result_session(payload, nonce)
     verify_receipt(
