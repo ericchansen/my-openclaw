@@ -458,6 +458,11 @@ installed_version="$(read_openclaw_version)"
     "@pondlog/mcp-ebird@${mcp_ebird_version}" \
     "@pondlog/mcp-pondlog@${mcp_pondlog_version}"
 ) >"$artifact_dir/npm-mcp.log" 2>&1
+if [[ "$used_npm_fallback" == true ]]; then
+  run_as_openclaw timeout --signal=TERM --kill-after=30s 1900s \
+    openclaw doctor --fix \
+    >"$artifact_dir/doctor-fix.log" 2>"$artifact_dir/doctor-fix.stderr"
+fi
 run_as_openclaw timeout --signal=TERM --kill-after=30s 900s \
   openclaw plugins install \
   "npm:@openclaw/diagnostics-otel@${diagnostics_otel_version}" \
@@ -466,9 +471,6 @@ run_as_openclaw timeout --signal=TERM --kill-after=30s 900s \
   2>"$artifact_dir/diagnostics-plugin-install.stderr"
 
 if [[ "$used_npm_fallback" == true ]]; then
-  run_as_openclaw timeout --signal=TERM --kill-after=30s 1900s \
-    openclaw doctor --fix \
-    >"$artifact_dir/doctor-fix.log" 2>"$artifact_dir/doctor-fix.stderr"
   run_as_openclaw timeout --signal=TERM --kill-after=5s 120s \
     openclaw plugins list --json >"$artifact_dir/plugins.json"
   jq -e 'type == "object" and (.plugins | type) == "array"' \

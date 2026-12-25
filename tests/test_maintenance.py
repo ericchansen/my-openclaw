@@ -95,6 +95,15 @@ class MaintenanceOrderingTests(unittest.TestCase):
             unlock, UPDATER.index("systemctl start openclaw-runtime-health-probe.timer", ready)
         )
 
+    def test_npm_fallback_migrates_config_before_diagnostics_plugin_install(self):
+        fallback = UPDATER.index('if [[ "$used_npm_fallback" == true ]]; then')
+        repair = UPDATER.index("openclaw doctor --fix")
+        plugin_install = UPDATER.index("openclaw plugins install")
+        plugin_list = UPDATER.index("openclaw plugins list --json")
+        self.assertLess(fallback, repair)
+        self.assertLess(repair, plugin_install)
+        self.assertLess(plugin_install, plugin_list)
+
     def test_only_own_timers_are_paused_and_no_service_is_killed_for_drain(self):
         drain = UPDATER.split("# Stop only our timers.", 1)[1].split(
             '\nbash "$sandbox_provisioner"', 1

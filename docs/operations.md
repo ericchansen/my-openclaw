@@ -73,7 +73,9 @@ assets, and serializes maintenance through `/etc/openclaw/maintenance.lock`.
 It prepares dependencies before stopping the Gateway, pauses the probe/snapshot
 timers, then updates, validates, and starts the service. Failures after mutation
 leave it stopped for operator recovery; there is no automatic package/state
-rollback. Workspace templates are not applied.
+rollback. When it must use the npm fallback, it runs the installed CLI's config
+migration before installing the diagnostics plugin. Workspace templates are
+not applied.
 
 For Entra-issued SSH certificates, generate an OpenSSH config with `az ssh config`.
 Pass its `User`, `IdentityFile`, and `CertificateFile` values as `VmHost`,
