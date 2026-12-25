@@ -1,6 +1,6 @@
 # Telemetry in this deployment
 
-The configured exporter is `@openclaw/diagnostics-otel@2026.10.3`, installed
+The configured exporter is `@openclaw/diagnostics-otel@2026.12.20`, installed
 separately from the core package. Versions and checksums for it and
 OpenTelemetry Collector Contrib are in [the manifest](../config/runtime-versions.json).
 The template is metadata-only: `diagnostics.otel.captureContent: false`.
