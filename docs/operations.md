@@ -75,6 +75,11 @@ timers, then updates, validates, and starts the service. Failures after mutation
 leave it stopped for operator recovery; there is no automatic package/state
 rollback. Workspace templates are not applied.
 
+For Entra-issued SSH certificates, generate an OpenSSH config with `az ssh config`.
+Pass its `User`, `IdentityFile`, and `CertificateFile` values as `VmHost`,
+`SshKeyPath`, and `SshCertificatePath`. The updater still requires a verified
+host key and checks the remote VM identity before staging assets.
+
 The Gateway uses `Restart=always` with a thirty-second delay. An explicit stop
 stays stopped; configuration exit status 78 prevents invalid-config restart loops.
 If an update fails, inspect its recorded recovery artifacts and service journal
