@@ -62,6 +62,33 @@ recurring problems and verifies whether earlier changes helped. He can propose
 a focused PR when a durable fix is justified. Do not put account details,
 chat contents or raw logs into those proposals. The owner merges changes.
 
+Ralph can tune individual jobs without waiting for a prompt. Compare timing,
+results and delivery before and after each change. Keep time-sensitive
+reminders punctual and check that idle-only work is not starved.
+
+### Memory health
+
+Check the running Gateway as the runtime user. Repeat with `orchestrator`
+and `fitness`; the Gateway needs an explicit agent when several exist.
+
+```bash
+openclaw gateway call memory.status --params '{"agentId":"main"}' --json
+openclaw gateway call doctor.memory.status --params '{"agentId":"main","probe":true}' --json
+```
+
+Stored coverage and provider readiness are separate. For an incompatible
+index, verify a fresh recovery snapshot and stop the Gateway and other writers
+in a maintenance window. As the runtime user run `openclaw memory index --force
+--agent main` for the affected agent only, then restart the Gateway and recheck
+coverage and retrieval. Never delete the agent database or its sidecars.
+
+[Dreaming retirement](https://docs.openclaw.ai/concepts/memory#existing-dreaming-data)
+does not replace private curation. Keep daily sources and curated notes. Merge
+the [workspace memory guidance](../workspace/AGENTS.md#memory-maintenance)
+into the live private workspace; the installer does not copy it automatically.
+
+### Repair routing
+
 `health.jobFailure` reports repeated individual job errors separately from
 Gateway health. Check the affected job's run history. [OpenClaw owner repair](https://docs.openclaw.ai/automation/cron-jobs/delivery#owner-conversation-repair)
 requires an eligible owner conversation and inherited alert routing. Explicit
