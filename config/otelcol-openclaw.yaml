@@ -113,8 +113,8 @@ processors:
 
   batch:
     timeout: 5s
-    send_batch_size: 1
-    send_batch_max_size: 1
+    send_batch_size: 32
+    send_batch_max_size: 32
 
 exporters:
   file/metadata:

@@ -10,7 +10,9 @@ The template is metadata-only: `diagnostics.otel.captureContent: false`.
 OpenClaw exports OTLP/HTTP protobuf to `127.0.0.1:4318`. The dedicated
 `openclaw-otel` collector processes records before writing
 `/var/log/openclaw-telemetry/metadata.jsonl` and `content.jsonl`.
-Both files stay on the VM. Each exporter rotates at 8 MiB and retains up to
+Both files stay on the VM. The collector groups up to 32 items per batch,
+flushing partial batches after five seconds. Count items, not JSONL lines,
+when investigating traffic. Each exporter rotates at 8 MiB and retains up to
 14 backups for at most seven days. High volume can shorten that window.
 
 The Azure Monitor data collection rule (DCR) sends `local6` runtime health
