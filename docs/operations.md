@@ -48,6 +48,21 @@ Verify the idle-only nightly schedule (04:17 Central) and the repair job's
 `lastTriggerEvalAtMs`. Healthy 15-minute evaluations skip the model. The jobs
 do not need an approval app or send routine messages.
 
+Ralph checks prior results in the nightly job's private scratch, investigates
+recurring problems and verifies whether earlier changes helped. He can propose
+a focused PR when a durable fix is justified. Do not put account details,
+chat contents or raw logs into those proposals. The owner merges changes.
+
+`health.jobFailure` reports repeated individual job errors separately from
+Gateway health. Check the affected job's run history. [OpenClaw owner repair](https://docs.openclaw.ai/automation/cron-jobs/delivery#owner-conversation-repair)
+requires an eligible owner conversation and inherited alert routing. Explicit
+failure destinations bypass it. Do not redirect existing alerts to enable it.
+
+The conditional job yields under CPU or I/O pressure. Linux records sustained
+slow responses and Ralph investigates once pressure clears. `gateway.probeMs`
+in the Azure health record measures successful loopback requests, not chat
+latency. Timeouts report null, not a zero-duration success.
+
 After verifying the above and the model/tool check below, enable host actions:
 
 ```bash

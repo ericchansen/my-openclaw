@@ -154,8 +154,9 @@ def scheduler(state, now):
     state["schedulerErrors"] = 0
     active = [job for job in jobs if job.get("enabled")]
     state["missingJobs"] = not {NIGHT, REPAIR} <= {j["name"] for j in active}
+    # Individual failures belong to their owners, not the Gateway outage latch.
     state["jobFailure"] = any(j.get("state", {}).get("consecutiveErrors", 0) >= 2
-                              for j in active if j["name"] != REPAIR)
+                              for j in active if j["name"] not in (NIGHT, REPAIR))
     # Never count an idle-only maintenance turn as blocked user work.
     overdue = [j["state"]["nextRunAtMs"] for j in active
                if j["name"] == REPAIR and j.get("state", {}).get("nextRunAtMs")
@@ -251,10 +252,14 @@ def watch(now):
         state.update(at=now, disk=disk, critical=disk >= 85, unresolved=None)
     start = time.monotonic()
     live = endpoint("health") if instance else 0
-    state["slowChecks"] = state.get("slowChecks", 0) + 1 if time.monotonic() - start >= 2 else 0
+    state["probeMs"] = round((time.monotonic() - start) * 1000) if instance else None
     busy = pressured()
     frozen = hang(state, now, instance, live, busy)
     state["pressure"] = state.get("pressure", 0) + 1 if busy else 0
+    slow = busy and live == 200 and state["probeMs"] >= 2000
+    state["slowChecks"] = state.get("slowChecks", 0) + 1 if slow else 0
+    if state["slowChecks"] == 2:
+        state["lastContention"] = now
     ready = live == 200 and endpoint("readyz") == 200
     state["ready"] = ready
     if ready or (live == 200 and endpoint("startupz") == 200):
@@ -271,12 +276,6 @@ def watch(now):
         state["unresolved"] = "repair_failed"
     elif ACTIVE.exists() and now - read(CLEAN).get("at", state["installed"]) > 48 * 3600:
         state["unresolved"] = "housekeeping_overdue"
-    if state.get("jobFailure") or disk >= 75 or (busy and state["slowChecks"] >= 2):
-        state.setdefault("faultSince", now)
-        if now - state["faultSince"] > 3600 and not state["unresolved"]:
-            state["unresolved"] = "maintenance_needed"
-    else:
-        state.pop("faultSince", None)
     if not ready:
         state["healthy"] = 0
         state.setdefault("notReadySince", now)

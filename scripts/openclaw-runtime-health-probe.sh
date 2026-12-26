@@ -8,8 +8,9 @@ readonly memory_pressure_percent=90
 umask 077
 
 gateway_endpoint_ok=false
-if timeout --signal=TERM --kill-after=1s 3s \
-  curl --silent --show-error --fail --max-time 2 --output /dev/null "$gateway_url" 2>/dev/null; then
+if gateway_seconds="$(timeout --signal=TERM --kill-after=1s 3s \
+  curl --silent --show-error --fail --max-time 2 --output /dev/null \
+    --write-out '%{time_total}' "$gateway_url" 2>/dev/null)"; then
   gateway_endpoint_ok=true
 fi
 
@@ -89,7 +90,8 @@ if [[ -e /etc/openclaw/watchdog.enabled ]]; then
  [[ -z "$care_reason" || "$care_reason" == restart_pending ]] || probe_ok=false
 fi
 payload="$(jq -nc \
- --arg maintenance "$care_reason" \
+  --arg maintenance "$care_reason" \
+  --arg seconds "$gateway_seconds" \
   --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --argjson probeOk "$probe_ok" \
   --argjson gatewayEndpointOk "$gateway_endpoint_ok" \
@@ -107,7 +109,8 @@ payload="$(jq -nc \
   --argjson diskPressure "$disk_pressure" \
   '{event:"runtime_health_probe",timestamp:$timestamp,probeOk:$probeOk,maintenance:$maintenance,
     gateway:{endpointOk:$gatewayEndpointOk,serviceOk:$gatewayServiceOk,
-      activeState:$gatewayActiveState,result:$gatewayResult},
+      activeState:$gatewayActiveState,result:$gatewayResult,
+      probeMs:(if $gatewayEndpointOk and $seconds != "" then ($seconds | tonumber * 1000 | round) else null end)},
     capacity:{memoryMetricsOk:$memoryMetricsOk,memoryUsedPercent:$memoryUsedPercent,
       loadMetricsOk:$loadMetricsOk,load1:$load1,cpuCount:$cpuCount,
       pressure:$capacityPressure},
