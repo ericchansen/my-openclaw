@@ -46,6 +46,13 @@ class PersonalConfigTests(unittest.TestCase):
             self.assertTrue(config["plugins"]["entries"]["memory-wiki"]["enabled"])
             self.assertTrue(config["agents"]["entries"]["main"]["memory"]["search"]
                             ["rememberAcrossConversations"])
+            self.assertFalse(config["memory"]["search"]["rememberAcrossConversations"])
+            entries = config["plugins"]["entries"]
+            core = entries["memory-core"]["config"]
+            self.assertNotIn("dreaming", core)
+            self.assertNotIn("indexDreamReports", entries["memory-wiki"]["config"]["bridge"])
+            self.assertEqual(entries["memory-wiki"]["config"]["vault"]["scope"], "agent")
+            self.assertTrue({"group", "channel"} <= set(core["memoryPolicy"]["excludeSessions"]["chatTypes"]))
 
 
 if __name__ == "__main__":
