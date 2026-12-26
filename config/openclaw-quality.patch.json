@@ -66,7 +66,13 @@
             },
             "compat": {
               "supportsReasoningEffort": true,
-              "supportedReasoningEfforts": ["low", "medium", "high", "xhigh", "max"]
+              "supportedReasoningEfforts": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
             }
           }
         ]
@@ -77,7 +83,6 @@
     "ownership": "explicit",
     "defaults": {
       "model": "github-copilot/gpt-6.1-sol",
-      "maxConcurrent": 2,
       "modelPolicy": {
         "allow": [
           "github-copilot/gpt-6.1-sol"
@@ -85,6 +90,7 @@
       },
       "thinkingDefault": "xhigh",
       "utilityModel": "",
+      "maxConcurrent": 2,
       "contextPruning": {
         "mode": "cache-ttl",
         "ttl": "1h",
@@ -151,11 +157,19 @@
           "mode": "all",
           "scope": "agent",
           "workspaceAccess": "none",
-          "browser": { "enabled": false }
+          "browser": {
+            "enabled": false
+          }
         },
-        "memory": { "search": { "enabled": false } },
+        "memory": {
+          "search": {
+            "enabled": false
+          }
+        },
         "tools": {
-          "allow": ["exec"],
+          "allow": [
+            "exec"
+          ],
           "elevated": {
             "enabled": false
           },
@@ -287,6 +301,26 @@
       "browser",
       "message"
     ],
+    "web": {
+      "fetch": {
+        "enabled": true,
+        "maxChars": 12000,
+        "maxCharsCap": 20000,
+        "maxResponseBytes": 750000,
+        "timeoutSeconds": 20,
+        "cacheTtlMinutes": 15,
+        "maxRedirects": 3,
+        "readability": true,
+        "useTrustedEnvProxy": false,
+        "ssrfPolicy": {
+          "dangerouslyAllowPrivateNetwork": false,
+          "allowRfc2544BenchmarkRange": false,
+          "allowIpv6UniqueLocalRange": false,
+          "allowedHostnames": [],
+          "blockedHostnames": []
+        }
+      }
+    },
     "exec": {
       "host": "auto",
       "mode": "ask",
@@ -315,6 +349,13 @@
     "agentToAgent": {
       "enabled": true
     },
+    "updatePlan": true,
+    "toolSearch": {
+      "enabled": false,
+      "mode": "directory",
+      "searchDefaultLimit": 8,
+      "maxSearchLimit": 20
+    },
     "sessions": {},
     "subagents": {
       "tools": {}
@@ -334,33 +375,6 @@
           "nodes"
         ]
       }
-    },
-    "web": {
-      "fetch": {
-        "enabled": true,
-        "maxChars": 12000,
-        "maxCharsCap": 20000,
-        "maxResponseBytes": 750000,
-        "timeoutSeconds": 20,
-        "cacheTtlMinutes": 15,
-        "maxRedirects": 3,
-        "readability": true,
-        "useTrustedEnvProxy": false,
-        "ssrfPolicy": {
-          "dangerouslyAllowPrivateNetwork": false,
-          "allowRfc2544BenchmarkRange": false,
-          "allowIpv6UniqueLocalRange": false,
-          "allowedHostnames": [],
-          "blockedHostnames": []
-        }
-      }
-    },
-    "updatePlan": true,
-    "toolSearch": {
-      "enabled": false,
-      "mode": "directory",
-      "searchDefaultLimit": 8,
-      "maxSearchLimit": 20
     }
   },
   "approvals": {
@@ -414,12 +428,6 @@
       "dangerouslyAllowHostHeaderOriginFallback": false
     }
   },
-  "hooks": {
-    "defaultSessionKey": "hook:ingress",
-    "allowedAgentIds": [
-      "main"
-    ]
-  },
   "diagnostics": {
     "enabled": true,
     "otel": {
@@ -471,9 +479,6 @@
       "diagnostics-otel": {
         "enabled": true
       },
-      "device-pair": {
-        "enabled": true
-      },
       "active-memory": {
         "enabled": true,
         "hooks": {
@@ -518,6 +523,9 @@
           "circuitBreakerCooldownMs": 60000
         }
       },
+      "device-pair": {
+        "enabled": true
+      },
       "browser": {
         "enabled": true
       },
@@ -546,41 +554,6 @@
                 "channel"
               ]
             }
-          },
-          "dreaming": {
-            "enabled": true,
-            "frequency": "0 3 * * *",
-            "timezone": "UTC",
-            "verboseLogging": false,
-            "storage": {
-              "mode": "both",
-              "separateReports": true
-            },
-            "phases": {
-              "light": {
-                "enabled": true,
-                "lookbackDays": 7,
-                "limit": 100,
-                "dedupeSimilarity": 0.9
-              },
-              "rem": {
-                "enabled": true,
-                "lookbackDays": 30,
-                "limit": 50,
-                "minPatternStrength": 0.65
-              },
-              "deep": {
-                "enabled": true,
-                "limit": 20,
-                "minScore": 0.75,
-                "minRecallCount": 3,
-                "minUniqueQueries": 3,
-                "recencyHalfLifeDays": 14,
-                "maxAgeDays": 90,
-                "maxPromotedSnippetTokens": 160,
-                "maxPriorEntryLossFraction": 0.1
-              }
-            }
           }
         }
       },
@@ -600,7 +573,6 @@
           "bridge": {
             "enabled": true,
             "readMemoryArtifacts": true,
-            "indexDreamReports": true,
             "indexDailyNotes": true,
             "indexMemoryRoot": true,
             "followMemoryEvents": true
@@ -626,5 +598,11 @@
         }
       }
     }
+  },
+  "hooks": {
+    "defaultSessionKey": "hook:ingress",
+    "allowedAgentIds": [
+      "main"
+    ]
   }
 }

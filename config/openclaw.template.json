@@ -639,41 +639,6 @@
                 "channel"
               ]
             }
-          },
-          "dreaming": {
-            "enabled": true,
-            "frequency": "0 3 * * *",
-            "timezone": "UTC",
-            "verboseLogging": false,
-            "storage": {
-              "mode": "both",
-              "separateReports": true
-            },
-            "phases": {
-              "light": {
-                "enabled": true,
-                "lookbackDays": 7,
-                "limit": 100,
-                "dedupeSimilarity": 0.9
-              },
-              "rem": {
-                "enabled": true,
-                "lookbackDays": 30,
-                "limit": 50,
-                "minPatternStrength": 0.65
-              },
-              "deep": {
-                "enabled": true,
-                "limit": 20,
-                "minScore": 0.75,
-                "minRecallCount": 3,
-                "minUniqueQueries": 3,
-                "recencyHalfLifeDays": 14,
-                "maxAgeDays": 90,
-                "maxPromotedSnippetTokens": 160,
-                "maxPriorEntryLossFraction": 0.1
-              }
-            }
           }
         }
       },
@@ -693,7 +658,6 @@
           "bridge": {
             "enabled": true,
             "readMemoryArtifacts": true,
-            "indexDreamReports": true,
             "indexDailyNotes": true,
             "indexMemoryRoot": true,
             "followMemoryEvents": true
