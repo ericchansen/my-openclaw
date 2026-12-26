@@ -92,6 +92,7 @@ cat >"$scratch/payload.json" <<'JSON'
       "kind": 1,
       "startTimeUnixNano": "1000000000",
       "endTimeUnixNano": "2000000000",
+      "status": {"code": 2, "message": "SYNTHETIC-STATUS-CANARY"},
       "attributes": [
         {"key": "openclaw.channel", "value": {"stringValue": "synthetic"}},
         {"key": "openclaw.content.input_messages", "value": {"stringValue": "prompt=SYNTHETIC-PROMPT-CANARY"}},
@@ -101,6 +102,13 @@ cat >"$scratch/payload.json" <<'JSON'
         {"key": "openclaw.content.tool_output", "value": {"stringValue": "command=rm -rf /synthetic-canary"}},
         {"key": "unreviewed.raw.field", "value": {"stringValue": "UNREVIEWED-CANARY"}}
       ]
+    }, {
+      "traceId": "0102030405060708090a0b0c0d0e0f10",
+      "spanId": "0102030405060709",
+      "name": "openclaw.model.call",
+      "startTimeUnixNano": "3000000000",
+      "endTimeUnixNano": "4000000000",
+      "status": {"code": 1}
     }]}]
   }]
 }
@@ -132,6 +140,17 @@ for raw in \
   fi
 done
 grep -F '"openclaw.telemetry.sanitized"' "$scratch"/output/*.jsonl >/dev/null
+"$python_bin" - "$OPENCLAW_OTEL_METADATA_OUTPUT_PATH" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    batches = [json.loads(line) for line in stream]
+spans = [span for batch in batches for resource in batch["resourceSpans"]
+         for scope in resource["scopeSpans"] for span in scope["spans"]]
+if len(batches) != 1 or sorted(s["status"]["code"] for s in spans) != [1, 2]:
+    raise SystemExit("Expected one sanitized batch preserving both success and failure")
+if any(s["status"].get("message") for s in spans):
+    raise SystemExit("Raw span status escaped the metadata transform")
+PY
 for marker in \
   '[REDACTED_TOKEN]' \
   '[REDACTED_EMAIL]' \
