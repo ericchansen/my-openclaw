@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "reviewedAt": "2026-12-25",
+  "reviewedAt": "2026-12-26",
   "upstream": {
     "repository": "https://github.com/openclaw/openclaw",
-    "tag": "v2026.12.20",
-    "commit": "23b5b23cd946fc0ee2bdef0a5aed6b47a86b4ddd",
-    "archiveUrl": "https://codeload.github.com/openclaw/openclaw/tar.gz/23b5b23cd946fc0ee2bdef0a5aed6b47a86b4ddd",
-    "archiveSha256": "03179d71c7d1fb5c04d7e207f7ad62d49b78a69c727e02d506ea10fb6675b134"
+    "tag": "v2026.12.21",
+    "commit": "65b513ad40242d1357f02104f3d2a30d1681f6d6",
+    "archiveUrl": "https://codeload.github.com/openclaw/openclaw/tar.gz/65b513ad40242d1357f02104f3d2a30d1681f6d6",
+    "archiveSha256": "47342cd2220c89d20e86b8dab4274c4847d6c4756e181e3a60188fa04ada719d"
   },
   "openclaw": {
-    "version": "2026.12.20",
-    "npmIntegrity": "sha512-L0Go1zZ8hd5skk9X3yxk0kkjv+tPNn1CJAj/T4Cguuii4i6qQ74xiV7WjvNOqgvo+9svAlIhQJii5lPdiiSJ7A=="
+    "version": "2026.12.21",
+    "npmIntegrity": "sha512-+Yx0FFD8/CSCXBvWAU6N4GCFBD1w7L0tQYNkcWv0u7vsW2CzVFXrcsRVI7HdeLxSYA4rhm/M/apg41J0r+bCjQ=="
   },
   "node": {
     "version": "24.24.0",
@@ -35,8 +35,8 @@
       "npmIntegrity": "sha512-aIsfcbs1/QJJ0f/acPc+TSLp8OiwnYuBxFrLS6PsUZR9cZuyliEvbNfZ62dzcBg+4/oRxDFcq3BLcHa3kZ6ufg=="
     },
     "@openclaw/diagnostics-otel": {
-      "version": "2026.12.20",
-      "npmIntegrity": "sha512-v2TXAdII3IoY/qu6HG2edkpEa1aO4n5tLh/nSZ7DNrGdEQ1cmCaGwNwQCUm94hqoZrhNYB+ZRjxUFBdAn8niPA=="
+      "version": "2026.12.21",
+      "npmIntegrity": "sha512-gLOVA8NoijV0zcVhyn9ghmk8HywHbL9ISuQoZUNiOvWOO+Of18JZmKUUPIbDCmYreNQo/F23u9wwwoOZMAIOOQ=="
     },
     "@github/copilot": {
       "version": "1.0.83",
