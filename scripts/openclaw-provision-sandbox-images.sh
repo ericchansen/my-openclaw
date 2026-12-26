@@ -75,22 +75,27 @@ grep -Fqx \
   "LABEL org.openclaw.sandbox-browser.contract=\"${browser_contract}\"" \
   "$source_root/scripts/docker/sandbox/Dockerfile.browser"
 
+install -d -o root -g root -m 0755 /var/lib/openclaw-care
+docker image ls --no-trunc --quiet openclaw-sandbox:trixie-slim >"$work/images"
+docker image ls --no-trunc --quiet openclaw-sandbox-browser:trixie-slim >>"$work/images"
 (
   cd "$source_root"
   ./scripts/sandbox-setup.sh
   ./scripts/sandbox-browser-setup.sh
 )
 
-docker image inspect openclaw-sandbox:bookworm-slim >/dev/null
+docker image inspect openclaw-sandbox:trixie-slim >/dev/null
 actual_contract="$(
   docker image inspect --format \
     '{{ index .Config.Labels "org.openclaw.sandbox-browser.contract" }}' \
-    openclaw-sandbox-browser:bookworm-slim
+    openclaw-sandbox-browser:trixie-slim
 )"
 [[ "$actual_contract" == "$browser_contract" ]] || {
   printf 'Sandbox browser image contract is %s, expected %s.\n' \
     "${actual_contract:-missing}" "$browser_contract" >&2
   exit 78
 }
+cat "$work/images" >> /var/lib/openclaw-care/previous-images
+sort -u -o /var/lib/openclaw-care/previous-images /var/lib/openclaw-care/previous-images
 printf 'Verified OpenClaw %s sandbox images from commit %s.\n' \
   "$source_version" "$source_commit"

@@ -107,7 +107,7 @@
         "workspaceAccess": "rw",
         "sessionToolsVisibility": "spawned",
         "docker": {
-          "image": "openclaw-sandbox:bookworm-slim",
+          "image": "openclaw-sandbox:trixie-slim",
           "readOnlyRoot": true,
           "tmpfs": [
             "/tmp:rw,nosuid,nodev,noexec,size=128m",

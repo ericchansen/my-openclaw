@@ -16,7 +16,7 @@ param vmSize string = 'Standard_E2ps_v6'
 
 @description('OS disk size in GiB')
 @minValue(30)
-param osDiskSizeGB int = 64
+param osDiskSizeGB int = 128
 
 @description('Unique DNS label for the public IP')
 param dnsLabelPrefix string = 'openclaw-${uniqueString(resourceGroup().id)}'

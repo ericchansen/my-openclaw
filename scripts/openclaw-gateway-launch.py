@@ -15,7 +15,8 @@ EX_TEMPFAIL = 75
 COLLECTOR_MARKER = pathlib.Path("/run/openclaw-otel/ready")
 CONTENT_ENABLE_MARKER = pathlib.Path("/etc/openclaw/telemetry-content.enabled")
 DEFAULT_CONFIG_PATH = "~/.openclaw/openclaw.json"
-CONFIG_QUERY_TIMEOUT_SECONDS = 15
+# A cold OS disk can take longer than the normal HTTP probe just to load the CLI.
+CONFIG_QUERY_TIMEOUT_SECONDS = 75
 CONFIG_QUERY_MAX_BYTES = 64 * 1024
 LOCAL_OTLP_ENDPOINT = "http://127.0.0.1:4318"
 LOCAL_SIGNAL_ENDPOINTS = {

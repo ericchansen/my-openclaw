@@ -1,0 +1,17 @@
+[Unit]
+Description=Recover a confirmed OpenClaw hang or critical disk pressure
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/openclaw/runtime.env
+ExecStart=/usr/local/sbin/openclaw-care watch
+StateDirectory=openclaw-care
+StateDirectoryMode=0755
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryMax=1G
+TimeoutStartSec=420
+SuccessExitStatus=75
+UMask=0022

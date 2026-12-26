@@ -167,6 +167,15 @@ run_as_openclaw() {
 }
 
 required_assets=(
+  60openclaw-upgrades.conf
+  openclaw-watchdog.service
+  openclaw-watchdog.timer
+  openclaw-cleanup.service
+  openclaw-repair.js
+  openclaw-care.py
+  openclaw-care-jobs.py
+  openclaw-release.py
+  openclaw-release.service
   openclaw-gateway.service
   openclaw-runtime-health-probe.service
   openclaw-runtime-health-probe.timer
@@ -468,6 +477,14 @@ chmod 0644 /etc/openclaw/keyvault-allowlist
 
 install -m 0755 "$asset_dir/openclaw-create-vm-snapshot.sh" /usr/local/sbin/openclaw-create-vm-snapshot
 install -m 0755 "$asset_dir/openclaw-runtime-health-probe.sh" /usr/local/sbin/openclaw-runtime-health-probe
+install -m 0755 "$asset_dir/openclaw-care.py" /usr/local/sbin/openclaw-care
+install -m 0755 "$asset_dir/openclaw-care-jobs.py" /usr/local/sbin/openclaw-care-jobs
+install -m 0755 "$asset_dir/openclaw-release.py" /usr/local/sbin/openclaw-release
+install -m 0644 "$asset_dir/openclaw-repair.js" /etc/openclaw/openclaw-repair.js
+install -m 0644 "$asset_dir/60openclaw-upgrades.conf" /etc/apt/apt.conf.d/60openclaw-upgrades
+for unit in openclaw-watchdog.service openclaw-watchdog.timer openclaw-cleanup.service openclaw-release.service; do
+  install -m 0644 "$asset_dir/$unit" "/etc/systemd/system/$unit"
+done
 install -o root -g root -m 0555 \
   "$asset_dir/openclaw-availability-check.py" \
   /usr/local/libexec/openclaw-availability-check
@@ -698,6 +715,7 @@ if [[ "$gateway_was_active" == true ]]; then
   validate_snapshot_rbac
 fi
 systemctl enable "${runtime_timers[@]}"
+systemctl enable --now openclaw-watchdog.timer
 if [[ "$install_stopped_runtime" != true ]]; then
   flock --unlock 8
   exec 8<&-

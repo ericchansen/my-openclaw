@@ -1,0 +1,14 @@
+[Unit]
+Description=Install a tested owner-merged OpenClaw pin
+After=network-online.target
+ConditionPathExists=/etc/openclaw/release.enabled
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/openclaw/runtime.env
+StateDirectory=openclaw-care
+ExecStart=/usr/local/sbin/openclaw-release --apply
+TimeoutStartSec=2h
+Nice=10
+CPUWeight=20
+IOWeight=20

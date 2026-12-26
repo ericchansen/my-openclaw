@@ -305,6 +305,7 @@ else
 fi
 
 gateway_stopped=false
+mutation_started=false
 update_succeeded=false
 root_package_home=
 package_ownership_captured=false
@@ -330,7 +331,7 @@ leave_stopped_on_failure() {
   trap - EXIT
   [[ -z "$root_package_home" ]] || rm -rf -- "$root_package_home"
   restore_package_ownership
-  if [[ "$gateway_stopped" == true && "$update_succeeded" != true ]]; then
+  if [[ "$gateway_stopped" == true && "$mutation_started" == true && "$update_succeeded" != true ]]; then
     if ! systemctl stop openclaw-gateway.service; then
       printf 'Failed to stop Gateway after unsuccessful validation; inspect it immediately.\n' >&2
       code=1
@@ -342,6 +343,9 @@ leave_stopped_on_failure() {
       flock --unlock 8
       exec 8<&-
       unset OPENCLAW_MAINTENANCE_LOCK_HELD
+    fi
+    if [[ "$gateway_stopped" == true && "$mutation_started" == false ]]; then
+      systemctl start openclaw-gateway.service || code=1
     fi
     if ! restore_timers; then
       printf 'Failed to restore the pre-maintenance OpenClaw timers.\n' >&2
@@ -392,6 +396,17 @@ systemctl stop openclaw-gateway.service
 }
 package_ownership_captured=true
 
+# Only the native updater can determine which recovery originals are safe to retire.
+if run_as_openclaw timeout 90s openclaw update cleanup --dry-run --json \
+    >"$artifact_dir/cleanup-preview.json" &&
+   jq -e '.dryRun == true and .status == "preview" and .totals.blockedBytes == 0 and
+          (.totals.candidateBytes | type == "number" and . > 0)' "$artifact_dir/cleanup-preview.json" >/dev/null; then
+  if ! run_as_openclaw timeout 180s openclaw update cleanup --yes --json \
+      >"$artifact_dir/cleanup-result.json"; then
+    printf 'Native cleanup could not finish; inspect retained recovery material.\n' >&2
+  fi
+fi
+
 supported_updater_safe=false
 used_npm_fallback=false
 if run_as_openclaw test -w "$package_root_before" &&
@@ -404,6 +419,7 @@ if [[ "$supported_updater_safe" == true ]] &&
   run_as_openclaw openclaw update --help 2>&1 | grep -q -- '--tag' &&
   run_as_openclaw openclaw update --help 2>&1 | grep -q -- '--no-restart' &&
   run_as_openclaw openclaw update --help 2>&1 | grep -q -- '--json'; then
+  mutation_started=true
   run_as_openclaw timeout --signal=TERM --kill-after=30s 1900s \
     openclaw update --tag "$target_version" --no-restart --json \
     >"$artifact_dir/update.json" 2>"$artifact_dir/update.stderr"
@@ -423,6 +439,7 @@ else
     > "$artifact_dir/update.json"
   root_package_home="${artifact_dir}/root-package-home"
   install -d -o root -g root -m 0700 "$root_package_home"
+  mutation_started=true
   (
     umask 022
     timeout --signal=TERM --kill-after=30s 1900s \
@@ -558,9 +575,9 @@ systemctl restart openclaw-otel-collector.service
 systemctl is-active --quiet openclaw-otel-collector.service
 test -r /run/openclaw-otel/ready
 systemctl start openclaw-gateway.service
-timeout --signal=TERM --kill-after=5s 90s bash -c '
+timeout --signal=TERM --kill-after=5s 480s bash -c '
   until systemctl is-active --quiet openclaw-gateway.service &&
-    curl --fail --silent --show-error http://127.0.0.1:18789/health >/dev/null; do
+    curl --fail --silent --max-time 10 http://127.0.0.1:18789/readyz >/dev/null; do
     sleep 3
   done
 '
@@ -574,6 +591,10 @@ jq -e --arg version "$target_version" \
   }
 
 update_succeeded=true
+if ! run_as_openclaw timeout 90s openclaw update cleanup --dry-run --json \
+  | jq -e '.totals | {candidateBytes,protectedBytes,blockedBytes}' >"$artifact_dir/cleanup-summary.json"; then
+  printf 'Could not preview recovery cleanup; originals have been retained.\n' >&2
+fi
 flock --unlock 8
 exec 8<&-
 unset OPENCLAW_MAINTENANCE_LOCK_HELD
@@ -585,4 +606,7 @@ else
   paused_timers=()
 fi
 trap - EXIT
+if [[ -e /etc/openclaw/watchdog.enabled && -x /usr/local/sbin/openclaw-care-jobs ]]; then
+  run_as_openclaw /usr/local/sbin/openclaw-care-jobs
+fi
 printf 'OpenClaw %s is running and ready. Evidence: %s\n' "$target_version" "$artifact_dir"

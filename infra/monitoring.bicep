@@ -258,7 +258,7 @@ resource capacityPressureAlert 'Microsoft.Insights/scheduledQueryRules@2023-12-0
   location: location
   properties: {
     displayName: 'OpenClaw host capacity pressure'
-    description: 'The latest runtime probe reports memory or load pressure.'
+    description: 'Two consecutive runtime probes report memory or load pressure.'
     enabled: true
     severity: 2
     scopes: [
@@ -269,7 +269,7 @@ resource capacityPressureAlert 'Microsoft.Insights/scheduledQueryRules@2023-12-0
     criteria: {
       allOf: [
         {
-          query: 'Syslog | where Facility == "local6" and ProcessName == "openclaw-runtime-health-probe" | extend d = parse_json(SyslogMessage) | where d.event == "runtime_health_probe" | summarize arg_max(TimeGenerated, *) by Computer | where tobool(d.capacity.pressure) == true'
+          query: 'Syslog | where Facility == "local6" and ProcessName == "openclaw-runtime-health-probe" | extend d = parse_json(SyslogMessage) | where d.event == "runtime_health_probe" | top 2 by TimeGenerated desc | summarize pressure=countif(tobool(d.capacity.pressure)) | where pressure == 2'
           timeAggregation: 'Count'
           operator: 'GreaterThan'
           threshold: 0
@@ -291,7 +291,7 @@ resource runtimeHealthProbeAlert 'Microsoft.Insights/scheduledQueryRules@2023-12
   location: location
   properties: {
     displayName: 'OpenClaw runtime health probe unhealthy'
-    description: 'The latest runtime probe reports an unhealthy Gateway or host-capacity state.'
+    description: 'Ralph has an unresolved maintenance incident or a persistent Gateway failure.'
     enabled: true
     severity: 1
     scopes: [
@@ -302,7 +302,7 @@ resource runtimeHealthProbeAlert 'Microsoft.Insights/scheduledQueryRules@2023-12
     criteria: {
       allOf: [
         {
-          query: 'Syslog | where Facility == "local6" and ProcessName == "openclaw-runtime-health-probe" | extend d = parse_json(SyslogMessage) | where d.event == "runtime_health_probe" | summarize arg_max(TimeGenerated, *) by Computer | where tobool(d.probeOk) == false'
+          query: 'Syslog | where Facility == "local6" and ProcessName == "openclaw-runtime-health-probe" | extend d = parse_json(SyslogMessage) | where d.event == "runtime_health_probe" | top 2 by TimeGenerated desc | summarize arg_max(TimeGenerated, d), bad=countif(not(tobool(d.gateway.serviceOk)) or not(tobool(d.gateway.endpointOk)) or not(tobool(d.disk.metricsOk)) or not(tobool(d.capacity.memoryMetricsOk)) or not(tobool(d.capacity.loadMetricsOk))) | extend reason=tostring(d.maintenance) | where bad == 2 or (isnotempty(reason) and reason != "disk" and reason != "restart_pending")'
           timeAggregation: 'Count'
           operator: 'GreaterThan'
           threshold: 0

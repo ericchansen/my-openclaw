@@ -228,10 +228,15 @@ def fresh(value, started_ms, ended_ms):
 
 def verify_receipt(path, session, sequence, command, nonce, started_ms, ended_ms):
     with database(path) as connection:
+        # Current stores compress non-message context events independently of receipts.
+        has_role = connection.execute(
+            "SELECT 1 FROM pragma_table_info('transcript_events') WHERE name='message_role'"
+        ).fetchone()
+        messages = "AND message_role IN ('assistant','toolResult') " if has_role else ""
         rows = connection.execute(
             "SELECT event_json, created_at, seq FROM transcript_events "
             "WHERE session_id = ? AND seq > ? AND created_at >= ? "
-            "ORDER BY seq LIMIT ?",
+            + messages + "ORDER BY seq LIMIT ?",
             (session, sequence, started_ms, MAX_EVENTS + 1),
         ).fetchall()
     if len(rows) > MAX_EVENTS:
