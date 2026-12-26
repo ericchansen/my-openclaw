@@ -1,0 +1,12 @@
+[Unit]
+Description=Reclaim verified disposable OpenClaw artifacts
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/openclaw-care clean
+StateDirectory=openclaw-care
+StateDirectoryMode=0755
+Nice=15
+CPUWeight=10
+IOWeight=10
+TimeoutStartSec=180

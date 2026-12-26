@@ -130,6 +130,20 @@ class AvailabilityTests(unittest.TestCase):
     def cache(self):
         return self.state / ".availability" / "result.json"
 
+    def test_compressed_context_is_not_a_tool_receipt(self):
+        path = create_database(self.state)
+        insert_events(self.state, events("printf ready", "ready", 123))
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            db.execute("ALTER TABLE transcript_events ADD COLUMN message_role TEXT")
+            db.execute("UPDATE transcript_events SET message_role=json_extract(event_json,'$.message.role')")
+            db.execute("INSERT INTO transcript_events VALUES (NULL,123,?,2,NULL)", (SESSION,))
+            db.commit()
+            self.canary.verify_receipt(path, SESSION, -1, "printf ready", "ready", 120, 125)
+            db.execute("UPDATE transcript_events SET event_json=NULL WHERE message_role='toolResult'")
+            db.commit()
+            with self.assertRaises(self.canary.ProbeFailure):
+                self.canary.verify_receipt(path, SESSION, -1, "printf ready", "ready", 120, 125)
+
     def arguments(self, *extra):
         return [
             "--state-dir", str(self.state), "--status-file", str(self.target),

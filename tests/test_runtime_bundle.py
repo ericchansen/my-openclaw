@@ -118,7 +118,8 @@ import base64, hashlib, io, json, os, pathlib, pwd, stat, subprocess, sys, tarfi
 program, encoded, digest = json.loads(sys.stdin.read())
 with tempfile.TemporaryDirectory(prefix="openclaw-stage-test-", dir=pwd.getpwuid(0).pw_dir) as folder:
     root = pathlib.Path(folder) / "runtime"
-    code = program.replace('Path("/var/lib/openclaw-runtime")', "Path(" + repr(str(root)) + ")")
+    code = program.replace('Path("/var/lib/openclaw-staging")', "Path(" + repr(str(root)) + ")")
+    assert code != program
     def run(payload=encoded, expected=digest):
         return subprocess.run([sys.executable, "-c", code, expected],
                               input=payload, text=True, capture_output=True)
@@ -134,6 +135,8 @@ with tempfile.TemporaryDirectory(prefix="openclaw-stage-test-", dir=pwd.getpwuid
             path = stage / item.name
             assert path.stat().st_uid == 0 and stat.S_IMODE(path.stat().st_mode) == 0o400
             assert path.read_bytes() == archive.extractfile(item).read()
+    stage.rename(root / "completed")
+    assert run().returncode == 0
     os.chmod(root, 0o777)
     assert run().returncode != 0
     os.chmod(root, 0o755)

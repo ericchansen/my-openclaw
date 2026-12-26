@@ -412,13 +412,20 @@ provision_sandbox_images() {
         self.assertNotIn("stop openclaw-gateway.service", events)
 
     def test_post_shutdown_failure_keeps_gateway_and_timers_stopped(self):
-        path = self.lifecycle_script("\npackage_ownership_captured=false\nexit 42\n")
+        path = self.lifecycle_script("\npackage_ownership_captured=false\nmutation_started=true\nexit 42\n")
         result = self.run_script(path, TEST_SCENARIO="post-shutdown-failure")
         self.assertEqual(result.returncode, 42, result.stderr)
         events = self.events.read_text()
         self.assertIn("stop openclaw-gateway.service", events)
         self.assertNotIn("start openclaw-", events)
         self.assertIn("Gateway remains stopped", result.stderr)
+
+    def test_clean_pre_mutation_failure_returns_previous_service(self):
+        path = self.lifecycle_script("\npackage_ownership_captured=false\nexit 42\n")
+        result = self.run_script(path, TEST_SCENARIO="before-mutation")
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("start openclaw-gateway.service", self.events.read_text())
+        self.assertIn("start openclaw-runtime-health-probe.timer", self.events.read_text())
 
     @unittest.skipUnless(shutil.which("jq"), "Doctor result validation requires jq")
     def test_doctor_only_accepts_success_and_warning_exits(self):

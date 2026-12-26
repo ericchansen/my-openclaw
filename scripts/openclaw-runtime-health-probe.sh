@@ -82,7 +82,14 @@ if [[ "$gateway_endpoint_ok" == true && "$gateway_service_ok" == true &&
   probe_ok=true
 fi
 
+care_reason=
+if [[ -e /etc/openclaw/watchdog.enabled ]]; then
+ care_reason="$(jq -er 'if now - .at > 600 then "watchdog_stale" else (.unresolved // "") end' \
+   /var/lib/openclaw-care/health.json 2>/dev/null)" || care_reason=watchdog_missing
+ [[ -z "$care_reason" || "$care_reason" == restart_pending ]] || probe_ok=false
+fi
 payload="$(jq -nc \
+ --arg maintenance "$care_reason" \
   --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --argjson probeOk "$probe_ok" \
   --argjson gatewayEndpointOk "$gateway_endpoint_ok" \
@@ -98,7 +105,7 @@ payload="$(jq -nc \
   --argjson diskUsedPercent "$disk_used_percent" \
   --argjson capacityPressure "$capacity_pressure" \
   --argjson diskPressure "$disk_pressure" \
-  '{event:"runtime_health_probe",timestamp:$timestamp,probeOk:$probeOk,
+  '{event:"runtime_health_probe",timestamp:$timestamp,probeOk:$probeOk,maintenance:$maintenance,
     gateway:{endpointOk:$gatewayEndpointOk,serviceOk:$gatewayServiceOk,
       activeState:$gatewayActiveState,result:$gatewayResult},
     capacity:{memoryMetricsOk:$memoryMetricsOk,memoryUsedPercent:$memoryUsedPercent,

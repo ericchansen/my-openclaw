@@ -20,13 +20,72 @@ sudo journalctl -u openclaw-gateway --since "30 minutes ago" --no-pager
 The runtime probe measures Gateway service/HTTP health, host capacity, and disk
 usage. It does not run a model or test channel delivery.
 
+## Ralph's maintenance
+
+The host uses a 128 GiB Standard HDD. Growing an existing OS disk requires
+[Azure disk expansion](https://learn.microsoft.com/azure/virtual-machines/linux/expand-disks),
+not an existing-host Bicep redeployment. Verify both the Azure disk and `df -h /`.
+
+The installer starts `openclaw-watchdog.timer` in observation mode on first
+installation. After onboarding, as the Gateway user:
+
+```bash
+openclaw config validate
+openclaw channels status --probe
+sudo systemctl start openclaw-watchdog.service
+openclaw-care status
+sudo openclaw-care preview
+openclaw-care-jobs
+openclaw automations list --all
+```
+
+`openclaw-care-jobs` registers or updates only the two jobs identified by
+`~/.openclaw/maintenance-job-ids.json`. An existing name without its saved ID
+requires inspection. Confirm both jobs are enabled, isolated and have no delivery.
+Run the housekeeping job once using `openclaw automations run <id> --wait`.
+Verify a new `cleanup.at` in `openclaw-care status`, not just a successful turn.
+Verify the idle-only nightly schedule (04:17 Central) and the repair job's
+`lastTriggerEvalAtMs`. Healthy 15-minute evaluations skip the model. The jobs
+do not need an approval app or send routine messages.
+
+After verifying the above and the model/tool check below, enable host actions:
+
+```bash
+sudo install -o root -g root -m 0644 /dev/null /etc/openclaw/watchdog.enabled
+sudo systemctl start openclaw-watchdog.service
+openclaw-care status
+```
+
+Linux runs the same cleanup at 85% usage without needing Ralph. It only removes
+completed, expired staging and superseded unreferenced sandbox images recorded
+by the builder. Native sandbox, session, apt and log retention handle their own
+data. Never delete protected recovery files by wildcard. A critical disk with
+nothing eligible remains an alert, not permission to prune shared Docker data.
+
+Only a sustained local hang (10 minutes, 20 under pressure) or overdue work
+with two fresh canary timeouts and independent RPC timeout can trigger a service
+restart. A busy host, a disabled channel or a provider failure is insufficient.
+There is one restart per incident and at most three per rolling day. If still
+unhealthy, check the existing Azure alerts and `journalctl -u openclaw-watchdog`.
+Deliberate stops, failed updates and the maintenance lock suppress recovery.
+To return to observation mode, remove `/etc/openclaw/watchdog.enabled` as root;
+pause the two native jobs separately if needed.
+
+Ubuntu's existing unattended-upgrades timers use `60openclaw-upgrades` for
+security and stable updates, excluding pinned packages. Check
+`sudo unattended-upgrade --dry-run` and `/run/reboot-required`. Required
+reboots are scheduled at 09:35 host time (UTC), without logged-in users.
+Keep other maintenance outside that window. After maintenance verify Telegram, any enabled
+Discord accounts, Google access, scheduled jobs and the model/tool check.
+
 For an operator-led model/tool check, the installed internal healthcheck uses
 an isolated workspace and sandboxed exec, with no browser, private memory, or
 message delivery:
 
 ```bash
 python3 /usr/local/libexec/openclaw-availability-check \
-  --status-file /var/lib/openclaw-runtime/availability.json --force
+  --status-file /var/lib/openclaw-runtime/availability.json --force \
+  --maintenance-lock /etc/openclaw/maintenance.lock
 ```
 
 For channel, browser, automation, and model diagnostics use the
@@ -71,11 +130,31 @@ from PowerShell on your computer:
 The updater verifies SSH identity and recovery evidence, stages root-owned
 assets, and serializes maintenance through `/etc/openclaw/maintenance.lock`.
 It prepares dependencies before stopping the Gateway, pauses the probe/snapshot
-timers, then updates, validates, and starts the service. Failures after mutation
-leave it stopped for operator recovery; there is no automatic package/state
-rollback. When it must use the npm fallback, it runs the installed CLI's config
+timers, then updates, validates, and starts the service. Before mutation a failed
+attempt restores the previous service. Failures after mutation leave it stopped
+for operator recovery; there is no blind package/state downgrade. When it must
+use the npm fallback, it runs the installed CLI's config
 migration before installing the diagnostics plugin. Workspace templates are
 not applied.
+
+For subsequent pin changes, `openclaw-release.service` checks the public
+default branch from the VM. It requires a newer version, the owner's merged
+PR at that commit, a successful push run of `validate.yml` on the same SHA,
+compatible Node, space and a fresh verified OS snapshot. It runs outside
+the Gateway. It does not follow npm `latest`.
+
+Keep `/etc/openclaw/release.enabled` absent until a supervised upgrade and
+recovery rehearsal succeed. Then install an empty root-owned marker with
+that name and verify the service journal after the next eligible merge.
+A failed attempt leaves `/var/lib/openclaw-care/release-attempt`; remove
+that marker only after resolving the failure and checking the installed
+version, model/tool access, channels and jobs. Removing `release.enabled`
+disables further automatic releases.
+
+`openclaw update cleanup --dry-run --json` distinguishes eligible from
+protected recovery originals. The installer checks eligibility while the
+Gateway is stopped. Do not override protection or edit update history when
+an external package update lacks a native completion record.
 
 For Entra-issued SSH certificates, generate an OpenSSH config with `az ssh config`.
 Pass its `User`, `IdentityFile`, and `CertificateFile` values as `VmHost`,

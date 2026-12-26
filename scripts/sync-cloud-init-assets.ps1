@@ -3,7 +3,16 @@ param([switch]$Check)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $sources = @(
+    "config\60openclaw-upgrades.conf",
     "config\openclaw-gateway.service",
+    "config\openclaw-watchdog.service",
+    "config\openclaw-watchdog.timer",
+    "config\openclaw-cleanup.service",
+    "config\openclaw-repair.js",
+    "scripts\openclaw-care.py",
+    "scripts\openclaw-care-jobs.py",
+    "scripts\openclaw-release.py",
+    "config\openclaw-release.service",
     "config\openclaw-runtime-health-probe.service",
     "config\openclaw-runtime-health-probe.timer",
     "config\openclaw-vm-snapshot.service",

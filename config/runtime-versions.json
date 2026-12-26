@@ -24,8 +24,8 @@
     "linuxAmd64TestSha256": "7bb60c584c241c86261c2b8697cd3725dd8c56691f5ad5d98454eaa005b47b0c"
   },
   "sandbox": {
-    "image": "openclaw-sandbox:bookworm-slim",
-    "browserImage": "openclaw-sandbox-browser:bookworm-slim",
+    "image": "openclaw-sandbox:trixie-slim",
+    "browserImage": "openclaw-sandbox-browser:trixie-slim",
     "browserContractLabel": "org.openclaw.sandbox-browser.contract",
     "browserContract": "2026-05-12-cdp-relay-auth"
   },

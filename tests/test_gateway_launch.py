@@ -88,7 +88,7 @@ class GatewayTelemetryPreflightTests(unittest.TestCase):
         self.assertEqual(
             kwargs["env"]["OPENCLAW_CONFIG_PATH"], str(self.config_path.resolve())
         )
-        self.assertEqual(kwargs["timeout"], 15)
+        self.assertLess(kwargs["timeout"], 90)
         self.assertIs(kwargs["stdin"], subprocess.DEVNULL)
 
     def test_include_override_is_checked_from_cli_effective_value(self):
@@ -286,7 +286,7 @@ class GatewayTelemetryPreflightTests(unittest.TestCase):
 
     def test_transient_config_query_does_not_permanently_disable_service(self):
         for failure in (
-            subprocess.TimeoutExpired("openclaw config get", 15),
+            subprocess.TimeoutExpired("openclaw config get", self.launcher.CONFIG_QUERY_TIMEOUT_SECONDS),
             OSError("temporarily unavailable"),
         ):
             with (

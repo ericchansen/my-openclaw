@@ -106,7 +106,7 @@ from pathlib import Path
 
 if os.geteuid() != 0:
     raise RuntimeError("Runtime staging requires root")
-root = Path("/var/lib/openclaw-runtime")
+root = Path("/var/lib/openclaw-staging")
 for directory in [*reversed(root.parents), root]:
     if directory == root and not directory.exists():
         directory.mkdir(mode=0o755)
@@ -150,7 +150,7 @@ print(stage)
 $stageCommand = "sudo -n python3 -c $(ConvertTo-PosixShellLiteral $stageProgram) $bundleHash"
 $stagingOutput = @($bundle | & ssh @sshArgs $sshTarget $stageCommand)
 if ($LASTEXITCODE -ne 0 -or $stagingOutput.Count -ne 1 -or
-    $stagingOutput[0] -notmatch '^/var/lib/openclaw-runtime/apply-[a-z0-9_]+$') {
+    $stagingOutput[0] -notmatch '^/var/lib/openclaw-staging/apply-[a-z0-9_]+$') {
     throw "Failed to establish verified root-owned runtime staging."
 }
 $remoteDir = $stagingOutput[0]
@@ -192,4 +192,6 @@ $installArgs = @(
 $remoteCommand = ($installArgs | ForEach-Object { ConvertTo-PosixShellLiteral ([string]$_) }) -join " "
 & ssh @sshArgs $sshTarget $remoteCommand
 if ($LASTEXITCODE -ne 0) { throw "Runtime installer failed." }
+& ssh @sshArgs $sshTarget "sudo -n touch '$remoteDir/.completed' && sudo -n rm -r -- '$remoteDir'"
+if ($LASTEXITCODE -ne 0) { throw "Runtime installed but cleanup of verified staging failed." }
 Write-Host "Runtime assets applied successfully." -ForegroundColor Green
