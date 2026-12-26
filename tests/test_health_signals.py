@@ -29,6 +29,7 @@ shift
 exec "$@"
 ''')
         self.write_stub("curl", r'''#!/usr/bin/env bash
+printf '0.042341'
 [[ "${PROBE_GATEWAY_OK:-true}" == true ]]
 ''')
         self.write_stub("systemctl", r'''#!/usr/bin/env bash
@@ -86,6 +87,7 @@ printf '%s\n' "${@: -1}" >>"$PROBE_LOG"
                 self.assertEqual(len(records), 1)
                 self.assertEqual(records[0]["event"], "runtime_health_probe")
                 self.assertEqual(records[0]["probeOk"], healthy)
+                self.assertEqual(records[0]["gateway"]["probeMs"], None if name == "gateway" else 42)
                 self.assertEqual(
                     [json.loads(line) for line in self.log.read_text().splitlines()], records
                 )

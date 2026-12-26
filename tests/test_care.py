@@ -109,6 +109,19 @@ class CareTests(unittest.TestCase):
             clean.assert_called_once_with(1120, True)
         c.run.assert_not_called()
 
+    def test_failed_user_job_clears_old_outage_without_masking_a_real_fault(self):
+        c = self.c
+        c.save(c.STATE, {**c.read(c.STATE), "jobFailure": True, "faultSince": 1,
+                         "unresolved": "maintenance_needed"})
+        c.watch(5000)
+        state = c.read(c.STATE)
+        self.assertTrue(state["jobFailure"])
+        self.assertIsNone(state["unresolved"])
+        c.run.assert_not_called()
+        c.scheduler.side_effect = lambda s, now: s.update(missingJobs=True)
+        c.watch(5120)
+        self.assertEqual(c.read(c.STATE)["unresolved"], "scheduler")
+
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() == 0, "Root-owned fixtures")
     def test_completed_only_and_second_pass_is_empty(self):
         c = self.c
@@ -155,13 +168,20 @@ const exec=async()=>({status:'completed',exitCode:0,aggregated:JSON.stringify({h
    require('assert').strictEqual(r.fire,expected);
    state=r.state;
  }
+ health.disk=40;
  health.jobFailure=true;
- state=(await run(exec,{state})).state;
- state=(await run(exec,{state})).state;
+ require('assert').strictEqual((await run(exec,{state})).fire,false);
+ health.pressure=2;
+ health.lastContention=200;
  health.recovered=123;
+ const deferred=await run(exec,{state});
+ require('assert').strictEqual(deferred.fire,false);
+ health.pressure=0;
+ state=deferred.state;
  const recovery=await run(exec,{state});
  require('assert').strictEqual(recovery.fire,true);
- require('assert').strictEqual(recovery.message,'Current maintenance signals: post-recovery.');
+ require('assert').strictEqual(recovery.message,'Current maintenance signals: past contention, post-recovery.');
+ require('assert').strictEqual((await run(exec,{state:recovery.state})).fire,false);
  health.repairFailures=2;
  require('assert').strictEqual((await run(exec,{})).fire,false);
  health.at=0;
