@@ -121,6 +121,33 @@ Diagnostic notification recipients get probe, disk, and capacity alerts.
 Escalation recipients get sustained VM-availability outage/recovery notifications.
 The subscription budget has its own recipient set.
 
+### Azure notifications
+
+Use the subscription that hosts the VM. Verify that the global
+`ag-openclaw-escalation` action group is enabled in `rg-openclaw` and the
+monthly budget has the intended email contacts. Preview both rules first:
+
+```powershell
+$sub = az account show --query id -o tsv
+az deployment group what-if --subscription $sub -g rg-openclaw --template-file infra/service-health.bicep
+.\scripts\set-cost-anomaly.ps1 -SubscriptionId $sub -WhatIf
+```
+
+Stop if the preview changes anything other than the intended rules.
+
+```powershell
+az deployment group create --subscription $sub -g rg-openclaw --template-file infra/service-health.bicep -o none
+az monitor activity-log alert show --subscription $sub -g rg-openclaw -n openclaw-service-health
+.\scripts\set-cost-anomaly.ps1 -SubscriptionId $sub
+```
+
+Check that [Service Health](https://learn.microsoft.com/azure/service-health/alerts-activity-log-service-notifications-portal)
+routes Central US and global incidents and maintenance to the escalation
+group. The [cost anomaly](https://learn.microsoft.com/azure/cost-management-billing/understand/analyze-unexpected-charges#create-an-anomaly-alert)
+script verifies the daily subscription rule against enabled budget contacts.
+Rerun it after contact changes and within 30 days of expiry to renew for
+364 days. Neither rule caps spending or proves email delivery.
+
 ## Configuration
 
 The active file is reported by `openclaw config file`. The

@@ -184,7 +184,8 @@ Invoke-Check "Runtime assets, units and telemetry boundaries" {
 Invoke-Check "Deployment topology and Bicep" {
     & (Join-Path $PSScriptRoot "test-deploy-network.ps1")
     if ($LASTEXITCODE -ne 0) { throw "Deployment guard regression." }
-    foreach ($name in @("main", "main-existing")) {
+    & (Join-Path $PSScriptRoot "test-cost-anomaly.ps1")
+    foreach ($name in @("main", "main-existing", "service-health")) {
         $output = @(& az bicep build --file (Join-Path $root "infra\$name.bicep") --stdout --only-show-errors 2>&1)
         Assert-True ($LASTEXITCODE -eq 0 -and ($output -join "`n") -notmatch '\bBCP\d+\b') "$name failed Bicep compilation."
         if ($name -eq "main-existing") {
