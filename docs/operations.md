@@ -22,9 +22,18 @@ usage. It does not run a model or test channel delivery.
 
 ## Ralph's maintenance
 
-The host uses a 128 GiB Standard HDD. Growing an existing OS disk requires
-[Azure disk expansion](https://learn.microsoft.com/azure/virtual-machines/linux/expand-disks),
-not an existing-host Bicep redeployment. Verify both the Azure disk and `df -h /`.
+New VMs default to a 128 GiB Premium SSD (P10). For an existing VM, first
+verify Premium IO support and a full-month subscription projection below
+$150 including the new disk and measured ingestion. Otherwise keep the
+current disk. The existing-host deployment does not change storage.
+
+For an [in-place conversion](https://learn.microsoft.com/azure/virtual-machines/disks-convert-types),
+verify a fresh [snapshot](backup-restore.md#create-and-verify-a-snapshot),
+drain jobs and coordinate downtime with the other workloads. Deallocate the VM,
+recheck the attached OS disk ID, change only its SKU to `Premium_LRS`, and
+start the VM. Verify the same disk ID and capacity, boot, containers, Gateway
+readiness, tools and channels before updating the runtime. Do not resize the
+filesystem. Reserve a conversion back to the previous SKU for rollback.
 
 The installer starts `openclaw-watchdog.timer` in observation mode on first
 installation. After onboarding, as the Gateway user:
